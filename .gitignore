@@ -1,0 +1,14 @@
+# secrets
+.env
+
+# deps
+node_modules/
+
+# generated reports
+output/*
+!output/.gitkeep
+
+# misc
+*.log
+.DS_Store
+Thumbs.db

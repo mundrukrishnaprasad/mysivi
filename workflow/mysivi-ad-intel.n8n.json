@@ -1,0 +1,397 @@
+{
+  "name": "MySivi Ad Intelligence",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "00000000-0000-4000-8000-000000000001",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg-brand",
+              "name": "brand",
+              "value": "MySivi",
+              "type": "string"
+            },
+            {
+              "id": "cfg-country",
+              "name": "country",
+              "value": "IN",
+              "type": "string"
+            },
+            {
+              "id": "cfg-limit",
+              "name": "limit",
+              "value": 20,
+              "type": "number"
+            },
+            {
+              "id": "cfg-url",
+              "name": "adLibraryUrl",
+              "value": "https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=IN&q=MySivi&search_type=keyword_unordered&media_type=all",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "00000000-0000-4000-8000-000000000002",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.apify.com/v2/acts/apify~facebook-ads-scraper/run-sync-get-dataset-items?token={{ $env.APIFY_TOKEN }}",
+        "authentication": "none",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ startUrls: [{ url: $json.adLibraryUrl }], count: $json.limit }) }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "00000000-0000-4000-8000-000000000003",
+      "name": "Apify Scrape",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Normalize the Apify actor payload into a predictable shape.\n// Field names drift between actor versions, so every lookup has fallbacks.\n\nconst cfg = $('Config').first().json;\nconst raw = $input.first().json;\nconst list = Array.isArray(raw) ? raw : (raw.items || raw.data || []);\nconst limit = Math.min(Number(cfg.limit) || 20, list.length);\n\nconst stripHtml = (value = '') =>\n  String(value).replace(/<[^>]*>/g, ' ').replace(/\\s+/g, ' ').trim();\n\nconst pick = (obj, paths) => {\n  for (const path of paths) {\n    const value = path\n      .split('.')\n      .reduce((acc, key) => (acc == null ? acc : acc[key]), obj);\n    if (value) return value;\n  }\n  return '';\n};\n\nreturn list.slice(0, limit).map((ad, index) => {\n  const snapshot = ad.snapshot || {};\n  const images = snapshot.images || [];\n  const videos = snapshot.videos || [];\n\n  return {\n    json: {\n      idx: index,\n      ad_id: ad.ad_archive_id || ad.adArchiveID || ad.id || 'ad_' + index,\n      page_name: ad.page_name || ad.pageName || '',\n      start_date: ad.start_date || ad.startDate || '',\n      platforms: ad.publisher_platform || ad.publisherPlatform || [],\n      title: pick(snapshot, ['title', 'link_title']),\n      body: stripHtml(pick(snapshot, ['body.text', 'body.markup', 'link_description'])).slice(0, 800),\n      cta: pick(snapshot, ['cta_text', 'cta_type', 'cta']),\n      link: pick(snapshot, ['link_url', 'linkUrl']),\n      image_url: pick(images[0] || {}, ['original_image_url', 'resized_image_url']),\n      video_url: pick(videos[0] || {}, ['video_sd_url', 'video_hd_url']),\n    },\n  };\n});\n"
+      },
+      "id": "00000000-0000-4000-8000-000000000004",
+      "name": "Split & Clean",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build ONE batched extraction prompt for all ads (free-tier friendly).\n\nconst ads = $input.all().map((item) => item.json);\n\nconst payload = ads.map((ad) => ({\n  id: ad.ad_id,\n  page: ad.page_name,\n  title: ad.title,\n  body: ad.body,\n  cta: ad.cta,\n  media: ad.video_url ? 'video' : 'image',\n}));\n\nconst prompt = [\n  'You are a senior performance marketing analyst.',\n  'For EACH ad below extract:',\n  '- hook: the scroll-stopping first line (infer from title/body if needed, max 140 chars)',\n  '- body: the core message, max 300 chars',\n  '- cta: the call to action (button text or closing line)',\n  '- offer: discount/guarantee/benefit mentioned, or null',\n  '- format: \"video\", \"image\" or \"carousel\"',\n  '',\n  'Return ONLY a JSON array. Each element: {\"id\": string, \"hook\": string, \"body\": string, \"cta\": string, \"offer\": string|null, \"format\": string}.',\n  'Do not invent facts. If a field is missing, use \"\".',\n  '',\n  'ADS:',\n  JSON.stringify(payload, null, 2),\n].join('\\n');\n\nreturn [{ json: { prompt } }];\n"
+      },
+      "id": "00000000-0000-4000-8000-000000000005",
+      "name": "Build Extract Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={{ $env.GEMINI_API_KEY }}",
+        "authentication": "none",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ contents: [{ parts: [{ text: $json.prompt }] }], generationConfig: { temperature: 0.2, responseMimeType: 'application/json' } }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "00000000-0000-4000-8000-000000000006",
+      "name": "Gemini Extract",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse Gemini's extraction JSON (tolerant: handles code fences and stray prose),\n// then re-join the extracted fields to the normalized ad records.\n\nfunction parseJson(text) {\n  try {\n    return JSON.parse(text);\n  } catch (err) {\n    // fall through\n  }\n  const match = text.match(/\\[[\\s\\S]*\\]/);\n  if (!match) {\n    throw new Error('Gemini did not return JSON: ' + text.slice(0, 300));\n  }\n  return JSON.parse(match[0]);\n}\n\nconst body = $input.first().json;\nconst parts = (((body.candidates || [])[0] || {}).content || {}).parts || [];\nconst text = parts.map((part) => part.text || '').join('');\nconst parsed = parseJson(text);\nconst extracted = Array.isArray(parsed) ? parsed : (parsed.ads || []);\n\nconst originals = $('Split & Clean').all().map((item) => item.json);\nconst byId = new Map(extracted.map((entry) => [String(entry.id), entry]));\n\nreturn originals.map((ad) => {\n  const entry = byId.get(String(ad.ad_id)) || {};\n  return {\n    json: {\n      ...ad,\n      hook: entry.hook || '',\n      body: entry.body || ad.body,\n      cta: entry.cta || ad.cta,\n      offer: entry.offer || null,\n      format: entry.format || (ad.video_url ? 'video' : 'image'),\n    },\n  };\n});\n"
+      },
+      "id": "00000000-0000-4000-8000-000000000007",
+      "name": "Parse Extract",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build the scoring prompt: weighted rubric + compact ad payload.\n\nconst ads = $input.all().map((item) => item.json);\n\nconst payload = ads.map((ad) => ({\n  id: ad.ad_id,\n  page: ad.page_name,\n  hook: ad.hook,\n  body: ad.body,\n  cta: ad.cta,\n  offer: ad.offer,\n  format: ad.format,\n  running_since: ad.start_date,\n}));\n\nconst prompt = [\n  'You are a senior performance marketing strategist. Score every ad below from 0-10 on each dimension:',\n  '- hook (weight 30): does the first line stop the scroll? specificity, curiosity, pain point',\n  '- offer (weight 20): clarity and pull of the offer',\n  '- cta (weight 20): strength and clarity of the call to action',\n  '- clarity (weight 15): is the message instantly understandable',\n  '- emotion_format (weight 15): emotional trigger + fit of format to message',\n  '',\n  'total = weighted sum (0-10, one decimal).',\n  'Rank ads by total, highest first. Pick the single best ad and justify with 3 concrete evidence bullets (quote the copy).',\n  'Judge copy quality only - ignore brand size and ad spend.',\n  '',\n  'Return ONLY JSON:',\n  '{\"ranking\":[{\"id\":\"\",\"page\":\"\",\"hook\":\"\",\"cta\":\"\",\"scores\":{\"hook\":0,\"offer\":0,\"cta\":0,\"clarity\":0,\"emotion_format\":0},\"total\":0,\"why\":\"\"}],\"best_ad\":{\"id\":\"\",\"page\":\"\",\"total\":0,\"evidence\":[\"\",\"\",\"\"]}}',\n  '',\n  'ADS:',\n  JSON.stringify(payload, null, 2),\n].join('\\n');\n\nreturn [{ json: { prompt } }];\n"
+      },
+      "id": "00000000-0000-4000-8000-000000000008",
+      "name": "Build Score Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={{ $env.GEMINI_API_KEY }}",
+        "authentication": "none",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ contents: [{ parts: [{ text: $json.prompt }] }], generationConfig: { temperature: 0.2, responseMimeType: 'application/json' } }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "00000000-0000-4000-8000-000000000009",
+      "name": "Gemini Score",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1920,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse the scoring JSON (tolerant) and stamp the report.\n\nfunction parseJson(text) {\n  try {\n    return JSON.parse(text);\n  } catch (err) {\n    // fall through\n  }\n  const match = text.match(/\\{[\\s\\S]*\\}/);\n  if (!match) {\n    throw new Error('Gemini did not return JSON: ' + text.slice(0, 300));\n  }\n  return JSON.parse(match[0]);\n}\n\nconst body = $input.first().json;\nconst parts = (((body.candidates || [])[0] || {}).content || {}).parts || [];\nconst text = parts.map((part) => part.text || '').join('');\nconst report = parseJson(text);\n\nreport.ranking = Array.isArray(report.ranking) ? report.ranking : [];\nreport.generated_at = new Date().toISOString();\nreport.source_count = $('Split & Clean').all().length;\n\nreturn [{ json: report }];\n"
+      },
+      "id": "00000000-0000-4000-8000-000000000010",
+      "name": "Parse Score",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2160,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Render a printable HTML report and emit it as a binary file.\n\nconst report = $input.first().json;\nconst originals = $('Parse Extract').all().map((item) => item.json);\nconst byId = new Map(originals.map((ad) => [String(ad.ad_id), ad]));\n\nconst esc = (value) => String(value == null ? '' : value)\n  .replace(/&/g, '&amp;')\n  .replace(/</g, '&lt;')\n  .replace(/>/g, '&gt;')\n  .replace(/\"/g, '&quot;');\n\nconst bar = (score) => {\n  const pct = Math.max(0, Math.min(100, Number(score) * 10 || 0));\n  return '<div class=\"bar\"><span style=\"width:' + pct + '%\"></span></div>';\n};\n\nconst ranking = Array.isArray(report.ranking) ? report.ranking : [];\n\nconst rows = ranking.map((row, index) => {\n  const ad = byId.get(String(row.id)) || {};\n  const scores = row.scores || {};\n  return '<tr>'\n    + '<td class=\"rank\">' + (index + 1) + '</td>'\n    + '<td class=\"copy\"><strong>' + esc(ad.page_name || row.page) + '</strong>'\n    + '<div class=\"hook\">' + esc(row.hook) + '</div></td>'\n    + '<td>' + esc(row.cta || ad.cta) + '</td>'\n    + '<td class=\"muted\">' + esc(ad.format || '') + '</td>'\n    + '<td class=\"num\">' + esc(scores.hook) + '</td>'\n    + '<td class=\"num\">' + esc(scores.offer) + '</td>'\n    + '<td class=\"num\">' + esc(scores.cta) + '</td>'\n    + '<td class=\"num\">' + esc(scores.clarity) + '</td>'\n    + '<td class=\"num\">' + esc(scores.emotion_format) + '</td>'\n    + '<td class=\"total\"><span class=\"score\">' + esc(row.total) + '</span>' + bar(row.total) + '</td>'\n    + '<td class=\"why\">' + esc(row.why) + '</td>'\n    + '</tr>';\n}).join('');\n\nconst best = report.best_ad || {};\nconst bestAd = byId.get(String(best.id)) || {};\nconst evidence = (Array.isArray(best.evidence) ? best.evidence : [])\n  .map((line) => '<li>' + esc(line) + '</li>')\n  .join('');\n\nconst brand = esc((originals[0] || {}).page_name || '');\nconst generated = esc(report.generated_at || '');\n\nconst html = [\n  '<!doctype html>',\n  '<html lang=\"en\"><head><meta charset=\"utf-8\">',\n  '<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">',\n  '<title>Ad Intelligence Report</title>',\n  '<style>',\n  '  :root { --ink:#111827; --muted:#6b7280; --line:#e5e7eb; --accent:#4f46e5; --soft:#f9fafb; }',\n  '  * { box-sizing:border-box; }',\n  '  body { margin:0; padding:48px 32px; font-family:\"Segoe UI\",system-ui,-apple-system,sans-serif; color:var(--ink); background:#fff; }',\n  '  .wrap { max-width:1180px; margin:0 auto; }',\n  '  header { border-bottom:3px solid var(--ink); padding-bottom:20px; margin-bottom:32px; }',\n  '  h1 { margin:0 0 6px; font-size:30px; letter-spacing:-0.5px; }',\n  '  .sub { color:var(--muted); font-size:14px; }',\n  '  h2 { font-size:18px; margin:36px 0 12px; }',\n  '  .card { border:1px solid var(--line); border-radius:12px; padding:22px; background:var(--soft); }',\n  '  .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }',\n  '  .badge { display:inline-block; background:var(--accent); color:#fff; font-size:11px; font-weight:700; letter-spacing:.6px; padding:4px 10px; border-radius:999px; }',\n  '  .winner { margin-top:12px; }',\n  '  .winner h3 { margin:0 0 4px; font-size:17px; }',\n  '  .winner .hookline { font-size:15px; margin:10px 0; font-style:italic; }',\n  '  .winner ul { margin:8px 0 0 18px; padding:0; }',\n  '  .winner li { margin:4px 0; font-size:14px; }',\n  '  table { width:100%; border-collapse:collapse; font-size:13px; }',\n  '  th { text-align:left; font-size:10px; text-transform:uppercase; letter-spacing:.5px; color:var(--muted); border-bottom:2px solid var(--line); padding:8px; white-space:nowrap; }',\n  '  td { border-bottom:1px solid var(--line); padding:10px 8px; vertical-align:top; }',\n  '  tr:nth-child(even) td { background:#fcfcfd; }',\n  '  .rank { font-weight:700; color:var(--muted); width:28px; }',\n  '  .copy { min-width:220px; }',\n  '  .hook { color:var(--muted); margin-top:3px; font-size:12px; }',\n  '  .num { text-align:center; width:48px; }',\n  '  .total { width:104px; }',\n  '  .score { font-weight:700; }',\n  '  .bar { height:5px; background:#eef2ff; border-radius:999px; margin-top:5px; overflow:hidden; }',\n  '  .bar span { display:block; height:100%; background:var(--accent); }',\n  '  .why { color:#374151; min-width:200px; }',\n  '  .muted { color:var(--muted); }',\n  '  .foot { margin-top:40px; padding-top:16px; border-top:1px solid var(--line); color:var(--muted); font-size:12px; }',\n  '  @media print { body { padding:20px; } .card { background:#fff; } tr { break-inside:avoid; } }',\n  '</style></head><body><div class=\"wrap\">',\n  '<header><h1>Ad Intelligence Report</h1>',\n  '<div class=\"sub\">Meta Ad Library deep-dive · ' + brand + ' · generated ' + generated + '</div></header>',\n  '<div class=\"grid\">',\n  '<div class=\"card\"><span class=\"badge\">BEST AD</span>',\n  '<div class=\"winner\">',\n  '<h3>' + esc(bestAd.page_name || best.page || '') + ' — ' + esc(best.total) + '/10</h3>',\n  '<div class=\"hookline\">\"' + esc(bestAd.hook || '') + '\"</div>',\n  '<ul>' + evidence + '</ul>',\n  '</div></div>',\n  '<div class=\"card\"><h3 style=\"margin-top:0;font-size:15px\">How scoring works</h3>',\n  '<p class=\"sub\" style=\"margin:0\">Weighted rubric — hook 30% · offer 20% · CTA 20% · clarity 15% · emotion/format 15%. The model scores copy quality only; brand size and spend are ignored.</p></div>',\n  '</div>',\n  '<h2>Full ranking (' + ranking.length + ' ads)</h2>',\n  '<table><thead><tr>',\n  '<th>#</th><th>Ad</th><th>CTA</th><th>Format</th>',\n  '<th>Hook</th><th>Offer</th><th>CTA</th><th>Clarity</th><th>Emo</th>',\n  '<th>Total</th><th>Analyst note</th>',\n  '</tr></thead><tbody>' + rows + '</tbody></table>',\n  '<div class=\"foot\">Pipeline: Apify Meta Ad Library scraper → n8n → Gemini extraction + scoring → HTML report. Runs inside free tiers.</div>',\n  '</div></body></html>',\n].join('\\n');\n\nconst base64 = Buffer.from(html, 'utf8').toString('base64');\n\nreturn [{\n  json: {\n    ads_analyzed: originals.length,\n    winner: best.page || bestAd.page_name || '',\n    winner_total: best.total || null,\n  },\n  binary: {\n    data: {\n      data: base64,\n      mimeType: 'text/html',\n      fileName: 'ad_report.html',\n    },\n  },\n}];\n"
+      },
+      "id": "00000000-0000-4000-8000-000000000011",
+      "name": "Build HTML Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "fileName": "={{ $env.MYSIVI_REPORT_PATH || 'output/ad_report.html' }}",
+        "dataPropertyName": "data",
+        "options": {}
+      },
+      "id": "00000000-0000-4000-8000-000000000012",
+      "name": "Write Report File",
+      "type": "n8n-nodes-base.writeBinaryFile",
+      "typeVersion": 1,
+      "position": [
+        2640,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "SETUP\n1. Copy .env.example to .env and fill APIFY_TOKEN + GEMINI_API_KEY\n2. Start n8n with: powershell -ExecutionPolicy Bypass -File scripts/setup.ps1\n3. Import this workflow, open Config, set brand / country / limit / adLibraryUrl\n4. Execute workflow → report lands in output/ad_report.html\n\nTip: run the Apify actor once in its console first and compare the input JSON.",
+        "height": 260,
+        "width": 640,
+        "color": 5
+      },
+      "id": "00000000-0000-4000-8000-000000000101",
+      "name": "Note Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "PIPELINE\nApify scrape → normalize → Gemini extract (hook/body/CTA)\n→ Gemini score (weighted rubric) → HTML report\n\nTwo batched LLM calls per run, not one per ad.\nCost: ~$0.12 per 20 ads on Apify free credit, Gemini free tier.",
+        "height": 220,
+        "width": 760,
+        "color": 4
+      },
+      "id": "00000000-0000-4000-8000-000000000102",
+      "name": "Note Pipeline",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        720,
+        -140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "OUTPUT\noutput/ad_report.html\n→ open in browser → Ctrl+P → Save as PDF\n\nIf Write Binary File is unavailable on your setup,\ncopy the report node output manually (see README).",
+        "height": 220,
+        "width": 520,
+        "color": 6
+      },
+      "id": "00000000-0000-4000-8000-000000000103",
+      "name": "Note Output",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2160,
+        -140
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Apify Scrape",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apify Scrape": {
+      "main": [
+        [
+          {
+            "node": "Split & Clean",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split & Clean": {
+      "main": [
+        [
+          {
+            "node": "Build Extract Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Extract Prompt": {
+      "main": [
+        [
+          {
+            "node": "Gemini Extract",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Extract": {
+      "main": [
+        [
+          {
+            "node": "Parse Extract",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Extract": {
+      "main": [
+        [
+          {
+            "node": "Build Score Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Score Prompt": {
+      "main": [
+        [
+          {
+            "node": "Gemini Score",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Score": {
+      "main": [
+        [
+          {
+            "node": "Parse Score",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Score": {
+      "main": [
+        [
+          {
+            "node": "Build HTML Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build HTML Report": {
+      "main": [
+        [
+          {
+            "node": "Write Report File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

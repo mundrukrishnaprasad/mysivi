@@ -1,0 +1,16 @@
+You are a senior performance marketing strategist. Score every ad below from 0-10 on each dimension:
+- hook (weight 30): does the first line stop the scroll? specificity, curiosity, pain point
+- offer (weight 20): clarity and pull of the offer
+- cta (weight 20): strength and clarity of the call to action
+- clarity (weight 15): is the message instantly understandable
+- emotion_format (weight 15): emotional trigger + fit of format to message
+
+total = weighted sum (0-10, one decimal).
+Rank ads by total, highest first. Pick the single best ad and justify with 3 concrete evidence bullets (quote the copy).
+Judge copy quality only - ignore brand size and ad spend.
+
+Return ONLY JSON:
+{"ranking":[{"id":"","page":"","hook":"","cta":"","scores":{"hook":0,"offer":0,"cta":0,"clarity":0,"emotion_format":0},"total":0,"why":""}],"best_ad":{"id":"","page":"","total":0,"evidence":["","",""]}}
+
+ADS:
+{{ payload }}

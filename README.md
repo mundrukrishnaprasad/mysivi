@@ -1,0 +1,157 @@
+# MySivi — Ad Intelligence Pipeline
+
+> Personal project: an automated Meta Ad Library analyst.
+> **Apify** scrapes the ads → **n8n** orchestrates → **Gemini** extracts hooks/CTAs and scores every ad → a clean HTML report names the winner.
+
+No manual copy-paste. One click, ~20 ads analyzed end-to-end in under two minutes, inside free tiers.
+
+---
+
+## What it does
+
+1. Pulls active ads for a brand / keyword from the Meta Ad Library (country + keyword configurable).
+2. Normalizes the messy ad payload (snapshots, HTML markup, creative URLs) into a clean schema.
+3. Extracts **hook**, **body**, **CTA**, **offer** and **format** from every ad with Gemini, in strict JSON.
+4. Scores each ad against a weighted rubric (hook 30 · offer 20 · CTA 20 · clarity 15 · emotion/format 15).
+5. Ranks everything, picks the single best ad, and writes a printable HTML report with evidence quotes.
+
+```
+Ad Library URL
+      │
+      ▼
+┌─────────────┐    ┌─────────────┐    ┌──────────────────┐
+│ Apify actor │───▶│  n8n: clean │───▶│ Gemini: extract  │
+│ (scrape)    │    │  + normalize│    │ hook/body/CTA    │
+└─────────────┘    └─────────────┘    └────────┬─────────┘
+                                              │
+                                    ┌─────────▼─────────┐
+                                    │ Gemini: score +   │
+                                    │ rank + winner     │
+                                    └─────────┬─────────┘
+                                              │
+                                    ┌─────────▼─────────┐
+                                    │ HTML report       │
+                                    │ (print → PDF)     │
+                                    └───────────────────┘
+```
+
+## Stack & cost
+
+| Layer | Tool | Cost |
+|---|---|---|
+| Scraping | [Apify — Facebook Ads Library Scraper](https://apify.com/apify/facebook-ads-scraper) | Free plan: $5 credit/month (~860 ads) |
+| Orchestration | n8n (self-hosted via `npx n8n`) | ₹0 |
+| Extraction + scoring | Google Gemini (`gemini-2.5-flash`) | Free tier |
+| Report | HTML → browser print-to-PDF | ₹0 |
+| Demo | Loom free | ₹0 |
+
+A 20-ad run costs roughly **$0.12** of Apify credit and a handful of Gemini requests.
+
+---
+
+## Quickstart (Windows)
+
+### 1. Prerequisites
+
+- Node.js 20+ (`node -v`)
+- Free [Apify account](https://console.apify.com/) → **Settings → API & Integrations** → copy token
+- [Google AI Studio](https://aistudio.google.com/) → **Get API key**
+
+### 2. Configure
+
+```powershell
+cd mysivi
+Copy-Item .env.example .env
+notepad .env      # paste APIFY_TOKEN and GEMINI_API_KEY
+```
+
+### 3. Start n8n
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/setup.ps1
+```
+
+`setup.ps1` loads `.env` into the session and starts n8n at http://localhost:5678.
+Always start n8n through this script — otherwise `$env.APIFY_TOKEN` and `$env:GEMINI_API_KEY` will be empty inside the workflow.
+
+### 4. Import & run
+
+1. n8n → **Workflows → Import from File** → `workflow/mysivi-ad-intel.n8n.json`
+2. Open **Config** node → set `brand`, `country`, `limit`, `adLibraryUrl`
+3. Click **Execute workflow**
+4. Report lands at `output/ad_report.html` → open it → **Ctrl+P → Save as PDF**
+
+### 5. First-run sanity check (recommended)
+
+Before trusting the pipeline, run the actor once in the Apify console with your Ad Library URL.
+Actor input field names drift between versions — if `count` is not accepted, check the actor's
+input schema and adjust the `jsonBody` in the **Apify Scrape** node.
+
+---
+
+## Repo layout
+
+```
+mysivi/
+├─ workflow/
+│  ├─ mysivi-ad-intel.n8n.json   # importable workflow (generated)
+│  └─ code/                      # JS used by the Code nodes (source of truth)
+├─ prompts/                      # reference copies of the LLM prompts
+├─ scripts/
+│  ├─ build-workflow.mjs         # rebuilds the workflow JSON from code/
+│  ├─ validate-workflow.mjs      # JSON + JS syntax checks
+│  └─ setup.ps1                  # loads .env and starts n8n
+├─ docs/
+│  ├─ PLAN.md                    # milestones, rubric, risks
+│  ├─ ARCHITECTURE.md            # data contract, node map, failure modes
+│  └─ LOOM_SCRIPT.md             # 5-minute demo script
+├─ output/                       # generated reports (git-ignored)
+├─ .env.example
+└─ README.md
+```
+
+## Scoring rubric
+
+| Dimension | Weight | What earns a high score |
+|---|---|---|
+| Hook | 30% | Specific pain point, curiosity gap, quotable first line |
+| Offer | 20% | Clear, concrete, low-friction promise |
+| CTA | 20% | Direct verb, obvious next step |
+| Clarity | 15% | Message understood in one read |
+| Emotion / format | 15% | Feeling matches the format (video vs static) |
+
+Scores are copy-quality scores. Brand size and spend are explicitly ignored.
+
+## Editing the workflow
+
+The Code nodes live in `workflow/code/*.js`. After editing:
+
+```powershell
+node scripts/build-workflow.mjs     # regenerate the .json
+node scripts/validate-workflow.mjs  # syntax check
+```
+
+Then re-import the JSON into n8n.
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| `$env.APIFY_TOKEN` empty / 401 | Start n8n via `scripts/setup.ps1`; check `.env` is named exactly `.env` |
+| Apify returns `[]` | Ad Library URL blocked or wrong country; open the URL in a browser first, then paste that exact URL into Config |
+| Actor rejects body | Change `count` → `maxAds` (or the actor's current field) in **Apify Scrape → jsonBody** |
+| `Gemini did not return JSON` | Inspect the raw response in the node output; confirm `responseMimeType: application/json` and retry |
+| Write Binary File fails | Fallback: the HTML is also present in the report node output as a string — copy it into `output/ad_report.html` manually |
+| Rate limited | Keep `limit` ≤ 25; the pipeline uses 2 Gemini calls per run, not one per ad |
+
+## Roadmap
+
+- [ ] Video creative analysis via Gemini File API (frame sampling for top 3 ads)
+- [ ] Scheduled weekly runs + change detection (new ads, stopped ads)
+- [ ] Google Sheets sink for historical tracking
+- [ ] Automated PDF via Gotenberg in Docker
+- [ ] Brand-vs-brand comparison mode
+
+## Status
+
+Personal side project, actively maintained. Not affiliated with Meta or MySivi.

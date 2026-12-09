@@ -116,7 +116,7 @@ const nodes = [
       '1. Copy .env.example to .env and fill APIFY_TOKEN + GEMINI_API_KEY',
       '2. Start n8n with: powershell -ExecutionPolicy Bypass -File scripts/setup.ps1',
       '3. Import this workflow, open Config, set brand / country / limit / adLibraryUrl',
-      '4. Execute workflow → report lands in output/ad_report.html',
+      '4. Execute workflow -> report lands in output/ad_report.html',
       '',
       'Tip: run the Apify actor once in its console first and compare the input JSON.',
     ].join('\n'),
@@ -130,8 +130,8 @@ const nodes = [
     'Note Pipeline',
     [
       'PIPELINE',
-      'Apify scrape → normalize → Gemini extract (hook/body/CTA)',
-      '→ Gemini score (weighted rubric) → HTML report',
+      'Apify scrape -> normalize -> Gemini extract (hook/body/CTA)',
+      '-> Gemini score (weighted rubric) -> HTML report',
       '',
       'Two batched LLM calls per run, not one per ad.',
       'Cost: ~$0.12 per 20 ads on Apify free credit, Gemini free tier.',
@@ -147,7 +147,7 @@ const nodes = [
     [
       'OUTPUT',
       'output/ad_report.html',
-      '→ open in browser → Ctrl+P → Save as PDF',
+      '-> open in browser -> Ctrl+P -> Save as PDF',
       '',
       'If Write Binary File is unavailable on your setup,',
       'copy the report node output manually (see README).',

@@ -105,27 +105,16 @@
     },
     {
       "parameters": {
-        "method": "POST",
-        "url": "=https://generativelanguage.googleapis.com/v1beta/models/{{ $env.GEMINI_MODEL || 'gemini-3.8-flash' }}:generateContent?key={{ $env.GEMINI_API_KEY }}",
-        "authentication": "none",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ contents: [{ parts: [{ text: $json.prompt }] }], generationConfig: { temperature: 0.2, responseMimeType: 'application/json' } }) }}",
-        "options": {
-          "timeout": 120000
-        }
+        "jsCode": "// Calls Gemini with automatic model fallback (latest first).\n// Shared by the extract and score stages; input is one item: { prompt }.\n// Uses this.helpers.httpRequest, which is the supported way to call HTTP APIs\n// from a Code node.\n\nconst prompt = $input.first().json.prompt;\nif (!prompt) throw new Error('Gemini call: prompt is missing');\n\nconst primary = $env.GEMINI_MODEL || 'gemini-3.8-flash';\nconst extra = ($env.GEMINI_FALLBACK_MODELS || 'gemini-3-flash-preview,gemini-2.5-flash')\n  .split(',')\n  .map((model) => model.trim())\n  .filter(Boolean);\nconst models = [primary, ...extra].filter((model, index, list) => list.indexOf(model) === index);\n\nconst apiKey = $env.GEMINI_API_KEY;\nif (!apiKey) throw new Error('GEMINI_API_KEY is not set');\n\nlet lastError;\nfor (const model of models) {\n  for (let attempt = 1; attempt <= 2; attempt++) {\n    try {\n      const response = await this.helpers.httpRequest({\n        method: 'POST',\n        url:\n          'https://generativelanguage.googleapis.com/v1beta/models/' +\n          encodeURIComponent(model) +\n          ':generateContent?key=' +\n          encodeURIComponent(apiKey),\n        headers: { 'Content-Type': 'application/json' },\n        body: {\n          contents: [{ parts: [{ text: prompt }] }],\n          generationConfig: { temperature: 0.2, responseMimeType: 'application/json' },\n        },\n        json: true,\n        timeout: 120000,\n      });\n\n      return [{ json: response }];\n    } catch (error) {\n      lastError = error;\n      const status = Number(error.httpCode || (error.response && error.response.status) || 0);\n      // 429 is a quota wall; 4xx won't improve on retry. Timeouts and 5xx are worth one more try.\n      const retryable = !status || status >= 500 || error.code === 'ECONNABORTED';\n      if (!retryable || attempt === 2) break;\n      await new Promise((resolve) => setTimeout(resolve, 3000));\n    }\n  }\n}\n\nthrow new Error(\n  'Gemini call failed on all models (' + models.join(', ') + '): ' + (lastError && lastError.message),\n);\n"
       },
       "id": "00000000-0000-4000-8000-000000000006",
       "name": "Gemini Extract",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
         1200,
         300
-      ],
-      "retryOnFail": true,
-      "maxTries": 2,
-      "waitBetweenTries": 5000
+      ]
     },
     {
       "parameters": {
@@ -155,27 +144,16 @@
     },
     {
       "parameters": {
-        "method": "POST",
-        "url": "=https://generativelanguage.googleapis.com/v1beta/models/{{ $env.GEMINI_MODEL || 'gemini-3.8-flash' }}:generateContent?key={{ $env.GEMINI_API_KEY }}",
-        "authentication": "none",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ contents: [{ parts: [{ text: $json.prompt }] }], generationConfig: { temperature: 0.2, responseMimeType: 'application/json' } }) }}",
-        "options": {
-          "timeout": 120000
-        }
+        "jsCode": "// Calls Gemini with automatic model fallback (latest first).\n// Shared by the extract and score stages; input is one item: { prompt }.\n// Uses this.helpers.httpRequest, which is the supported way to call HTTP APIs\n// from a Code node.\n\nconst prompt = $input.first().json.prompt;\nif (!prompt) throw new Error('Gemini call: prompt is missing');\n\nconst primary = $env.GEMINI_MODEL || 'gemini-3.8-flash';\nconst extra = ($env.GEMINI_FALLBACK_MODELS || 'gemini-3-flash-preview,gemini-2.5-flash')\n  .split(',')\n  .map((model) => model.trim())\n  .filter(Boolean);\nconst models = [primary, ...extra].filter((model, index, list) => list.indexOf(model) === index);\n\nconst apiKey = $env.GEMINI_API_KEY;\nif (!apiKey) throw new Error('GEMINI_API_KEY is not set');\n\nlet lastError;\nfor (const model of models) {\n  for (let attempt = 1; attempt <= 2; attempt++) {\n    try {\n      const response = await this.helpers.httpRequest({\n        method: 'POST',\n        url:\n          'https://generativelanguage.googleapis.com/v1beta/models/' +\n          encodeURIComponent(model) +\n          ':generateContent?key=' +\n          encodeURIComponent(apiKey),\n        headers: { 'Content-Type': 'application/json' },\n        body: {\n          contents: [{ parts: [{ text: prompt }] }],\n          generationConfig: { temperature: 0.2, responseMimeType: 'application/json' },\n        },\n        json: true,\n        timeout: 120000,\n      });\n\n      return [{ json: response }];\n    } catch (error) {\n      lastError = error;\n      const status = Number(error.httpCode || (error.response && error.response.status) || 0);\n      // 429 is a quota wall; 4xx won't improve on retry. Timeouts and 5xx are worth one more try.\n      const retryable = !status || status >= 500 || error.code === 'ECONNABORTED';\n      if (!retryable || attempt === 2) break;\n      await new Promise((resolve) => setTimeout(resolve, 3000));\n    }\n  }\n}\n\nthrow new Error(\n  'Gemini call failed on all models (' + models.join(', ') + '): ' + (lastError && lastError.message),\n);\n"
       },
       "id": "00000000-0000-4000-8000-000000000009",
       "name": "Gemini Score",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
         1920,
         300
-      ],
-      "retryOnFail": true,
-      "maxTries": 2,
-      "waitBetweenTries": 5000
+      ]
     },
     {
       "parameters": {

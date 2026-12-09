@@ -40,8 +40,6 @@ const sticky = (name, content, position, width, height, color, n) => ({
   position,
 });
 
-const geminiBody = "={{ JSON.stringify({ contents: [{ parts: [{ text: $json.prompt }] }], generationConfig: { temperature: 0.2, responseMimeType: 'application/json' } }) }}";
-const geminiUrl = "=https://generativelanguage.googleapis.com/v1beta/models/{{ $env.GEMINI_MODEL || 'gemini-3.8-flash' }}:generateContent?key={{ $env.GEMINI_API_KEY }}";
 const apifyUrl = "=https://api.apify.com/v2/acts/{{ $env.APIFY_ACTOR || 'apify~facebook-ads-scraper' }}/run-sync-get-dataset-items?token={{ $env.APIFY_TOKEN }}";
 
 const nodes = [
@@ -93,38 +91,10 @@ const nodes = [
   ),
   codeNode('Split & Clean', '01-split-clean.js', [720, 300], 4),
   codeNode('Build Extract Prompt', '02-build-extract-prompt.js', [960, 300], 5),
-  httpNode(
-    'Gemini Extract',
-    {
-      method: 'POST',
-      url: geminiUrl,
-      authentication: 'none',
-      sendBody: true,
-      specifyBody: 'json',
-      jsonBody: geminiBody,
-      options: { timeout: 120000 },
-    },
-    [1200, 300],
-    6,
-    { retryOnFail: true, maxTries: 2, waitBetweenTries: 5000 },
-  ),
+  codeNode('Gemini Extract', '07-gemini-call.js', [1200, 300], 6),
   codeNode('Parse Extract', '03-parse-extract.js', [1440, 300], 7),
   codeNode('Build Score Prompt', '04-build-score-prompt.js', [1680, 300], 8),
-  httpNode(
-    'Gemini Score',
-    {
-      method: 'POST',
-      url: geminiUrl,
-      authentication: 'none',
-      sendBody: true,
-      specifyBody: 'json',
-      jsonBody: geminiBody,
-      options: { timeout: 120000 },
-    },
-    [1920, 300],
-    9,
-    { retryOnFail: true, maxTries: 2, waitBetweenTries: 5000 },
-  ),
+  codeNode('Gemini Score', '07-gemini-call.js', [1920, 300], 9),
   codeNode('Parse Score', '05-parse-score.js', [2160, 300], 10),
   codeNode('Build HTML Report', '06-build-html-report.js', [2400, 300], 11),
   {

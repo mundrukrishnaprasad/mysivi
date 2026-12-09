@@ -24,8 +24,9 @@ for (const node of workflow.nodes) {
       continue;
     }
     try {
+      // n8n runs Code nodes in an async context, so top-level await is valid.
       // Parse only - never execute.
-      new Function(code);
+      new Function('$input', '$', 'return (async () => {\n' + code + '\n})();');
     } catch (err) {
       problems.push('Syntax error in ' + node.name + ': ' + err.message);
     }

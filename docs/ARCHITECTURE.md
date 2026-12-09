@@ -8,10 +8,10 @@ Manual Trigger
   → Apify Scrape (HTTP Request → run-sync-get-dataset-items)
   → Split & Clean (Code: normalize actor payload)
   → Build Extract Prompt (Code: one batched prompt)
-  → Gemini Extract (HTTP Request)
+  → Gemini Extract (Code node → generateContent, model fallback)
   → Parse Extract (Code: JSON parse + join back to ads)
   → Build Score Prompt (Code: rubric + extracted fields)
-  → Gemini Score (HTTP Request)
+  → Gemini Score (Code node → generateContent, model fallback)
   → Parse Score (Code: JSON parse + timestamp)
   → Build HTML Report (Code: render + base64 binary)
   → Write Report File (Write Binary File → output/ad_report.html)
@@ -97,10 +97,10 @@ single malformed ad.
 | Apify Scrape | HTTP Request | synchronous actor run, dataset items back |
 | Split & Clean | Code | array → items, normalize, truncate |
 | Build Extract Prompt | Code | batch all ads into one prompt |
-| Gemini Extract | HTTP Request | `generateContent` + JSON mode |
+| Gemini Extract | Code | `generateContent` + JSON mode, model fallback chain |
 | Parse Extract | Code | tolerant JSON parse, re-join by id |
 | Build Score Prompt | Code | rubric + compact ad payload |
-| Gemini Score | HTTP Request | ranking + winner |
+| Gemini Score | Code | ranking + winner, same fallback chain |
 | Parse Score | Code | tolerant parse + timestamp |
 | Build HTML Report | Code | render report, emit base64 binary |
 | Write Report File | Write Binary File | save `output/ad_report.html` |

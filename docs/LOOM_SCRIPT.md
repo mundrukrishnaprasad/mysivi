@@ -1,14 +1,37 @@
 # Loom Script — 5 minutes
 
-> Record in one take if possible. Show the real n8n canvas and a fresh run.
+> Record in one take if possible. Show the real n8n canvas and real results.
 > Keep the terminal with `.env` out of frame.
+
+## Pre-flight checklist
+
+- n8n running: `http://localhost:5678` returns 200 (`/healthz`).
+- Workflow tab refreshed after the last import; canvas shows the 15 nodes.
+- Report tab open: `output/ad_report.html` (new clean design).
+- GitHub repo tab open (private). No `.env`, tokens, or terminal visible.
+- Browser zoom 110%, bookmarks bar hidden, Windows notifications off.
+- Apify usage noted (about $0.47 of $5) so the cost line is accurate.
+
+## Two recording modes
+
+- **OBS Studio (recommended):** no time limit, free. Record the full live run,
+  then speed up or cut the waiting in edit.
+- **Loom free (5 min):** a full live run takes ~6-7 minutes, so do not wait on
+  camera. Open **Executions -> last successful run** and walk through the node
+  outputs, then the report. Mention the live run time honestly.
+
+## Secret safety
+
+- Never open `.env`, credentials, or the terminal while recording.
+- Do not open failed executions or error details: request URLs can expose the
+  API key in the query string.
 
 ## 0:00 — 0:25 · Hook
 
 > "Meta Ad Library is free, but it tells you nothing about *why* an ad works.
 > I built an n8n pipeline that scrapes active ads, extracts every hook and CTA
 > with Gemini, scores them against a weighted rubric, and names the winner.
-> One click, about twenty ads, under two minutes, inside free tiers."
+> One click, about twenty ads, a few minutes, inside free tiers."
 
 ## 0:25 — 1:10 · Architecture (n8n canvas)
 
@@ -25,11 +48,15 @@ Mention: *two batched LLM calls, not one per ad — free-tier friendly.*
 
 ## 1:10 — 3:00 · Live run
 
-1. Click **Execute workflow**.
-2. Talk through the spinner: "Apify is scraping; it returns one item per ad."
-3. Open **Split & Clean** output: point at normalized fields.
-4. Open **Gemini Extract** output: show the JSON array, one object per ad.
-5. Open **Gemini Score** output: scroll the ranking, then the `best_ad` block.
+**OBS (live):** click **Execute workflow**, then talk through the spinner:
+"Apify is scraping; it returns one item per ad." Open node outputs as they turn green.
+
+**Loom (5 min):** open **Executions -> last successful run** (timestamp + run ID
+visible) and walk the same outputs without waiting:
+
+1. **Split & Clean** output: point at normalized fields.
+2. **Gemini Extract** output: show the JSON array, one object per ad.
+3. **Gemini Score** output: scroll the ranking, then the `best_ad` block.
 
 > "Notice the evidence bullets quote the actual copy — not generic advice."
 

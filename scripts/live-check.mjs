@@ -46,7 +46,7 @@ if (!apifyToken || apifyToken.includes('xxxx')) {
 
 // --- Gemini ---------------------------------------------------------------
 const geminiKey = env.GEMINI_API_KEY;
-const geminiModel = env.GEMINI_MODEL || 'gemini-pro-latest';
+const geminiModel = env.GEMINI_MODEL || 'gemini-3.8-flash';
 if (!geminiKey || geminiKey.includes('xxxx')) {
   fail('GEMINI_API_KEY missing (edit .env)');
 } else {

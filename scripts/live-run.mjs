@@ -1,6 +1,9 @@
 // Live end-to-end run: real Apify scrape + real Gemini calls, using the SAME
 // Code-node source as the n8n workflow. Produces output/ad_report.html.
 // Run AFTER keys are set in .env: node scripts/live-run.mjs
+//   node scripts/live-run.mjs              fresh scrape
+//   node scripts/live-run.mjs <runId>      resume an existing Apify run
+//   node scripts/live-run.mjs --cache      reuse output/last_dataset.json (no Apify cost)
 //
 // This is a local harness to validate prompts/models before wiring the workflow
 // in n8n. It is not a replacement for the n8n workflow itself.
@@ -55,23 +58,59 @@ const step = (label, value) => console.log('  ' + label.padEnd(24) + value);
 
 // --- Apify ------------------------------------------------------------------
 const APIFY_BASE = 'https://api.apify.com/v2';
-const APIFY_ACTOR = 'apify~facebook-ads-scraper';
+const APIFY_ACTOR = env.APIFY_ACTOR || 'apify~facebook-ads-scraper';
 const APIFY_TOKEN = encodeURIComponent(env.APIFY_TOKEN);
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function apifyJson(url, options = {}) {
-  const response = await fetch(url, { ...options, signal: AbortSignal.timeout(60000) });
-  if (!response.ok) {
-    const text = await response.text();
-    throw new Error('Apify HTTP ' + response.status + ': ' + text.slice(0, 600));
+async function apifyJson(url, options = {}, attempts = 3) {
+  let lastError;
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      const response = await fetch(url, { ...options, signal: AbortSignal.timeout(60000) });
+      if (!response.ok) {
+        const text = await response.text();
+        throw new Error('Apify HTTP ' + response.status + ': ' + text.slice(0, 600));
+      }
+      return await response.json();
+    } catch (error) {
+      lastError = error;
+      const retryable =
+        error.name === 'TimeoutError' ||
+        error.name === 'AbortError' ||
+        /fetch failed|ECONN|network|socket/i.test(error.message);
+      if (!retryable || attempt === attempts) throw error;
+      console.log('  ... retry ' + attempt + '/' + attempts + ' (' + error.message + ')');
+      await sleep(3000);
+    }
   }
-  return response.json();
+  throw lastError;
+}
+
+// Optional: resume an existing run instead of starting a new one.
+// Optional: skip Apify entirely and reuse the last scraped dataset.
+const resumeRunId = process.argv[2] && process.argv[2] !== '--cache' ? process.argv[2] : null;
+const useCache = process.argv[2] === '--cache';
+const datasetCacheFile = path.join(root, 'output', 'last_dataset.json');
+
+function readDatasetCache() {
+  if (!fs.existsSync(datasetCacheFile)) return null;
+  const items = JSON.parse(fs.readFileSync(datasetCacheFile, 'utf8'));
+  return Array.isArray(items) ? items : null;
 }
 
 async function scrapeApify() {
   console.log('\nMySivi pipeline - LIVE run\n');
   console.log('  Scraping:', config.adLibraryUrl);
+
+  if (useCache) {
+    const cached = readDatasetCache();
+    if (!cached || cached.length === 0) {
+      throw new Error('No cached dataset at ' + datasetCacheFile + '. Run a live scrape first.');
+    }
+    console.log('  using cached dataset:', cached.length, 'items (no Apify cost)');
+    return cached;
+  }
 
   // Guard: free plan blocks all services once the monthly usage hits the limit.
   const limits = await apifyJson(APIFY_BASE + '/users/me/limits?token=' + APIFY_TOKEN);
@@ -86,21 +125,26 @@ async function scrapeApify() {
   }
   console.log('  Apify usage: $' + usage.toFixed(2) + ' / $' + max);
 
-  // Start asynchronously so we can poll status and read logs on failure.
-  const started = await apifyJson(
-    APIFY_BASE + '/acts/' + APIFY_ACTOR + '/runs?token=' + APIFY_TOKEN + '&maxTotalChargeUsd=0.5&timeout=300',
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        startUrls: [{ url: config.adLibraryUrl }],
-        resultsLimit: config.limit,
-      }),
-    },
-  );
+  let run;
+  if (resumeRunId) {
+    console.log('  resuming run:', resumeRunId);
+    run = (await apifyJson(APIFY_BASE + '/actor-runs/' + resumeRunId + '?token=' + APIFY_TOKEN)).data;
+  } else {
+    const started = await apifyJson(
+      APIFY_BASE + '/acts/' + APIFY_ACTOR + '/runs?token=' + APIFY_TOKEN + '&maxTotalChargeUsd=0.5&timeout=300',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          startUrls: [{ url: config.adLibraryUrl }],
+          resultsLimit: config.limit,
+        }),
+      },
+    );
+    run = started.data;
+  }
 
-  let run = started.data;
-  console.log('  run id:', run.id, '| initial status:', run.status);
+  console.log('  run id:', run.id, '| status:', run.status);
 
   const deadline = Date.now() + 10 * 60 * 1000;
   while (!['SUCCEEDED', 'FAILED', 'ABORTED', 'TIMED-OUT'].includes(run.status) && Date.now() < deadline) {
@@ -125,40 +169,84 @@ async function scrapeApify() {
 
   const dataset = await apifyJson(
     APIFY_BASE + '/datasets/' + run.defaultDatasetId + '/items?token=' + APIFY_TOKEN + '&clean=true&limit=200',
-  );
-  return Array.isArray(dataset) ? dataset : [];
+  ).catch((error) => {
+    // Dataset can be locked after the account hits its monthly limit.
+    const cached = readDatasetCache();
+    if (cached && cached.length > 0) {
+      console.log('  dataset fetch failed (' + error.message.slice(0, 120) + ')');
+      console.log('  falling back to cached dataset:', cached.length, 'items');
+      return cached;
+    }
+    throw error;
+  });
+  const items = Array.isArray(dataset) ? dataset : [];
+  fs.mkdirSync(path.dirname(datasetCacheFile), { recursive: true });
+  fs.writeFileSync(datasetCacheFile, JSON.stringify(items, null, 2));
+  console.log('  cached dataset →', path.relative(root, datasetCacheFile));
+  return items;
 }
 
 // --- Gemini -----------------------------------------------------------------
-const GEMINI_MODEL = env.GEMINI_MODEL || 'gemini-pro-latest';
+const GEMINI_MODELS = [
+  env.GEMINI_MODEL || 'gemini-3.8-flash',
+  ...(env.GEMINI_FALLBACK_MODELS || 'gemini-3-flash-preview,gemini-2.5-flash')
+    .split(',')
+    .map((model) => model.trim())
+    .filter(Boolean),
+].filter((model, index, list) => list.indexOf(model) === index);
 
 async function callGemini(prompt, label) {
-  const url =
-    'https://generativelanguage.googleapis.com/v1beta/models/' +
-    encodeURIComponent(GEMINI_MODEL) +
-    ':generateContent?key=' +
-    encodeURIComponent(env.GEMINI_API_KEY);
+  let lastError;
 
-  const body = {
-    contents: [{ parts: [{ text: prompt }] }],
-    generationConfig: { temperature: 0.2, responseMimeType: 'application/json' },
-  };
+  for (const model of GEMINI_MODELS) {
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const url =
+          'https://generativelanguage.googleapis.com/v1beta/models/' +
+          encodeURIComponent(model) +
+          ':generateContent?key=' +
+          encodeURIComponent(env.GEMINI_API_KEY);
 
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(120000),
-  });
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { temperature: 0.2, responseMimeType: 'application/json' },
+          }),
+          signal: AbortSignal.timeout(120000),
+        });
 
-  if (!response.ok) {
-    const text = await response.text();
-    throw new Error(label + ' failed (HTTP ' + response.status + '): ' + text.slice(0, 500));
+        if (response.ok) {
+          const data = await response.json();
+          const parts = (((data.candidates || [])[0] || {}).content || {}).parts || [];
+          console.log('    ' + label + ' → ' + model);
+          return parts.map((part) => part.text || '').join('');
+        }
+
+        const text = await response.text();
+        let message = text.slice(0, 300);
+        try {
+          message = JSON.parse(text).error?.message || message;
+        } catch (error) {
+          // keep raw text
+        }
+        lastError = new Error(label + ' failed on ' + model + ' (HTTP ' + response.status + '): ' + message);
+
+        // 429 is a quota wall - retrying the same model is pointless.
+        // 5xx / timeouts are transient and worth one more try.
+        const retryable = response.status >= 500;
+        if (!retryable) break;
+        await sleep(attempt * 5000);
+      } catch (error) {
+        lastError = new Error(label + ' failed on ' + model + ': ' + error.message);
+        await sleep(attempt * 5000);
+      }
+    }
+    console.log('    ' + label + ' → ' + model + ' unavailable, trying next');
   }
 
-  const data = await response.json();
-  const parts = (((data.candidates || [])[0] || {}).content || {}).parts || [];
-  return parts.map((part) => part.text || '').join('');
+  throw lastError;
 }
 
 // --- pipeline ---------------------------------------------------------------

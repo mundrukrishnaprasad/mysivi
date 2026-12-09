@@ -126,3 +126,6 @@ single malformed ad.
 | Gemini | $0 | free tier; 2 requests |
 | n8n | $0 | self-hosted |
 | **Total** | **~$0.12** | free $5 covers ~40 runs/month |
+
+Runs are capped with `maxTotalChargeUsd=0.5` and `timeout=300`. The harness also
+pre-checks monthly usage and refuses to start when the free plan is blocked.

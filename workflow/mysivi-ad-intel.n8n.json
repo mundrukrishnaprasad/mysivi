@@ -56,7 +56,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "=https://api.apify.com/v2/acts/apify~facebook-ads-scraper/run-sync-get-dataset-items?token={{ $env.APIFY_TOKEN }}",
+        "url": "=https://api.apify.com/v2/acts/{{ $env.APIFY_ACTOR || 'apify~facebook-ads-scraper' }}/run-sync-get-dataset-items?token={{ $env.APIFY_TOKEN }}",
         "authentication": "none",
         "sendBody": true,
         "specifyBody": "json",
@@ -106,7 +106,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "=https://generativelanguage.googleapis.com/v1beta/models/{{ $env.GEMINI_MODEL || 'gemini-pro-latest' }}:generateContent?key={{ $env.GEMINI_API_KEY }}",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/{{ $env.GEMINI_MODEL || 'gemini-3.8-flash' }}:generateContent?key={{ $env.GEMINI_API_KEY }}",
         "authentication": "none",
         "sendBody": true,
         "specifyBody": "json",
@@ -156,7 +156,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "=https://generativelanguage.googleapis.com/v1beta/models/{{ $env.GEMINI_MODEL || 'gemini-pro-latest' }}:generateContent?key={{ $env.GEMINI_API_KEY }}",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/{{ $env.GEMINI_MODEL || 'gemini-3.8-flash' }}:generateContent?key={{ $env.GEMINI_API_KEY }}",
         "authentication": "none",
         "sendBody": true,
         "specifyBody": "json",

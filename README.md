@@ -41,11 +41,13 @@ Ad Library URL
 |---|---|---|
 | Scraping | [Apify — Facebook Ads Library Scraper](https://apify.com/apify/facebook-ads-scraper) | Free plan: $5 credit/month (~860 ads) |
 | Orchestration | n8n (self-hosted via `npx n8n`) | ₹0 |
-| Extraction + scoring | Google Gemini (`gemini-pro-latest`, configurable via `GEMINI_MODEL`) | Free tier |
+| Extraction + scoring | Google Gemini (`gemini-3.8-flash`, with automatic fallbacks; configurable via `GEMINI_MODEL`) | Free tier |
 | Report | HTML → browser print-to-PDF | ₹0 |
 | Demo | Loom free | ₹0 |
 
-A 20-ad run costs roughly **$0.12** of Apify credit and a handful of Gemini requests.
+A 20-ad run costs roughly **$0.12** of Apify credit and two batched Gemini requests.
+Pro models have zero free-tier quota, so the pipeline defaults to the latest usable
+Flash model and automatically falls back if it is rate-limited.
 
 ---
 
@@ -120,9 +122,14 @@ node scripts/live-run.mjs
 # → output/ad_report.html
 ```
 
-This costs ~$0.12 of Apify credit for 20 ads and two Gemini calls. It is a
-pre-flight check for the n8n workflow — if it passes here, importing the
-workflow into n8n and pressing Execute will behave the same.
+The scraped dataset is cached to `output/last_dataset.json`. To regenerate the
+report without paying Apify again (or when the dataset is locked), run
+`node scripts/live-run.mjs --cache`. To continue an interrupted run, pass its id:
+`node scripts/live-run.mjs <runId>`.
+
+This costs ~$0.12 of Apify credit for 20 ads and two Gemini calls. Every run is
+started with `maxTotalChargeUsd=0.5` and a 300s timeout, and the harness refuses
+to start when the account's monthly credit is already exhausted.
 
 ## Repo layout
 
@@ -182,6 +189,7 @@ Then re-import the JSON into n8n.
 | Apify returns `[]` | Ad Library URL blocked or wrong country; open the URL in a browser first, then paste that exact URL into Config |
 | Apify sync call times out | Sync runs are capped at 300s. If the actor is slower, run `node scripts/live-run.mjs` (async polling) or start the actor in its console and use the dataset manually |
 | Actor rejects body | The actor input field is `resultsLimit` (not `count`). Check the actor's build input schema with `node scripts/inspect-actor.mjs` |
+| Apify run stalls (no progress in logs) | Meta-side stall. Retry once; if it persists, switch actors with `APIFY_ACTOR=<user~actor>` in `.env` and check the new actor's log |
 | Apify account blocked | Free plan stops all services once monthly usage hits $5; data stays locked until the cycle resets. Create a fresh account or upgrade |
 | `Gemini did not return JSON` | Inspect the raw response in the node output; confirm `responseMimeType: application/json` and retry |
 | Write Binary File fails | Fallback: the HTML is also present in the report node output as a string — copy it into `output/ad_report.html` manually |

@@ -41,7 +41,8 @@ const sticky = (name, content, position, width, height, color, n) => ({
 });
 
 const geminiBody = "={{ JSON.stringify({ contents: [{ parts: [{ text: $json.prompt }] }], generationConfig: { temperature: 0.2, responseMimeType: 'application/json' } }) }}";
-const geminiUrl = "=https://generativelanguage.googleapis.com/v1beta/models/{{ $env.GEMINI_MODEL || 'gemini-pro-latest' }}:generateContent?key={{ $env.GEMINI_API_KEY }}";
+const geminiUrl = "=https://generativelanguage.googleapis.com/v1beta/models/{{ $env.GEMINI_MODEL || 'gemini-3.8-flash' }}:generateContent?key={{ $env.GEMINI_API_KEY }}";
+const apifyUrl = "=https://api.apify.com/v2/acts/{{ $env.APIFY_ACTOR || 'apify~facebook-ads-scraper' }}/run-sync-get-dataset-items?token={{ $env.APIFY_TOKEN }}";
 
 const nodes = [
   {
@@ -79,7 +80,7 @@ const nodes = [
     'Apify Scrape',
     {
       method: 'POST',
-      url: '=https://api.apify.com/v2/acts/apify~facebook-ads-scraper/run-sync-get-dataset-items?token={{ $env.APIFY_TOKEN }}',
+      url: apifyUrl,
       authentication: 'none',
       sendBody: true,
       specifyBody: 'json',

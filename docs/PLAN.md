@@ -91,6 +91,10 @@ Brand size and spend are explicitly ignored — this is a copy-quality score.
 ## Cost guardrails
 
 - Apify: 20 ads ≈ **$0.12** (free $5/month ≈ 860 ads at $5.80/1k)
+- Every run is started with `maxTotalChargeUsd=0.5` and `timeout=300`, so a bad
+  actor input cannot silently scrape hundreds of ads and burn the credit
+- The live harness checks monthly usage first and fails fast when the free plan
+  is blocked
 - Gemini: 2 requests/run, free tier covers dozens of development runs
 - Keep `limit` ≤ 25 during development
 

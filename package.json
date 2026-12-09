@@ -1,0 +1,13 @@
+{
+  "name": "mysivi-ad-intel",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Personal ad-intelligence pipeline: Apify Meta Ad Library scraping + Gemini scoring, orchestrated in n8n",
+  "scripts": {
+    "workflow:build": "node scripts/build-workflow.mjs",
+    "workflow:validate": "node scripts/validate-workflow.mjs",
+    "mock": "node scripts/mock-run.mjs",
+    "keys:check": "node scripts/live-check.mjs"
+  }
+}

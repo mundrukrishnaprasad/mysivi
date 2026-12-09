@@ -1,0 +1,200 @@
+[
+  {
+    "ad_archive_id": "1001",
+    "page_name": "SpeakEasy AI",
+    "start_date": "2026-11-02",
+    "publisher_platform": ["facebook", "instagram"],
+    "snapshot": {
+      "title": "Still translating in your head?",
+      "body": {
+        "text": "You know the grammar. You freeze when it's time to speak. Practice real conversations with an AI tutor that corrects your grammar, pronunciation and fluency in real time - no classroom, no judgment, 10 minutes a day."
+      },
+      "cta_text": "Start free",
+      "link_url": "https://example.com/speakeasy/signup",
+      "images": [
+        {
+          "original_image_url": "https://example.com/creative/speakeasy-1001.jpg",
+          "resized_image_url": "https://example.com/creative/speakeasy-1001-600.jpg"
+        }
+      ],
+      "videos": []
+    }
+  },
+  {
+    "ad_archive_id": "1002",
+    "page_name": "SpeakEasy AI",
+    "start_date": "2026-11-18",
+    "publisher_platform": ["instagram"],
+    "snapshot": {
+      "title": "Your last interview answer was perfect. In your head.",
+      "body": {
+        "text": "You rehearsed it ten times. Then the interviewer asked a follow-up and your mind went blank. This is not a vocabulary problem. It is a practice problem. MySivi-style AI conversations, 7-day free trial, cancel anytime."
+      },
+      "cta_text": "Try 7 days free",
+      "link_url": "https://example.com/speakeasy/trial",
+      "images": [{ "original_image_url": "https://example.com/creative/speakeasy-1002.jpg" }],
+      "videos": [{ "video_sd_url": "https://example.com/video/speakeasy-1002-sd.mp4" }]
+    }
+  },
+  {
+    "ad_archive_id": "1003",
+    "page_name": "Fluently",
+    "start_date": "2026-10-27",
+    "publisher_platform": ["facebook"],
+    "snapshot": {
+      "title": "Your accent is not the problem.",
+      "body": {
+        "text": "Nobody at work cares about your accent. They care whether you can explain an idea in under 30 seconds. Fluently trains the 12 speaking patterns that actually get used in meetings, interviews and client calls."
+      },
+      "cta_text": "Take the free test",
+      "link_url": "https://example.com/fluently/test",
+      "images": [{ "original_image_url": "https://example.com/creative/fluently-1003.jpg" }],
+      "videos": []
+    }
+  },
+  {
+    "ad_archive_id": "1004",
+    "page_name": "Fluently",
+    "start_date": "2026-11-05",
+    "publisher_platform": ["instagram", "messenger"],
+    "snapshot": {
+      "title": "",
+      "body": {
+        "text": "",
+        "markup": "<p>You <b>read</b> English every day.</p><p>You still <i>freeze</i> on the call.</p><p>15 minutes a day fixes the part grammar books never taught: speaking on the spot.</p>"
+      },
+      "link_url": "https://example.com/fluently/start",
+      "images": [{ "original_image_url": "https://example.com/creative/fluently-1004.jpg" }],
+      "videos": [{ "video_sd_url": "https://example.com/video/fluently-1004-sd.mp4" }]
+    }
+  },
+  {
+    "ad_archive_id": "1005",
+    "page_name": "VerbalLab",
+    "start_date": "2026-11-21",
+    "publisher_platform": ["facebook"],
+    "snapshot": {
+      "title": "40,000 learners. 30 days. One habit.",
+      "body": {
+        "text": "Join 40,000 learners who speak 3x more in 30 days. Ten minutes of guided speaking practice a day, real corrections from an AI tutor, and a weekly progress score you can actually feel in meetings."
+      },
+      "cta_text": "Join now",
+      "link_url": "https://example.com/verballab/challenge",
+      "images": [{ "original_image_url": "https://example.com/creative/verballab-1005.jpg" }],
+      "videos": []
+    }
+  },
+  {
+    "ad_archive_id": "1006",
+    "page_name": "VerbalLab",
+    "start_date": "2026-11-11",
+    "publisher_platform": ["instagram"],
+    "snapshot": {
+      "title": "The 30-second rule that changed how I speak",
+      "body": {
+        "text": "For years I thought I needed a bigger vocabulary. I bought courses. I watched YouTube lessons at 2x speed. I highlighted grammar books. Then my manager asked me to explain a delay in a client call and I went completely silent for what felt like a minute. That was the moment I realised the problem was never knowledge - it was retrieval speed under pressure. So I built a routine: every morning, one 30-second answer to one random work question, out loud, recorded, replayed. No script. No audience. Just retrieval practice. Thirty days later I stopped translating in my head before speaking. Sixty days later I was volunteering for client calls I used to avoid. The routine is now in VerbalLab as a guided drill, and the first two weeks are free."
+      },
+      "cta_text": "Get the routine",
+      "link_url": "https://example.com/verballab/story",
+      "images": [{ "original_image_url": "https://example.com/creative/verballab-1006.jpg" }],
+      "videos": [{ "video_sd_url": "https://example.com/video/verballab-1006-sd.mp4" }]
+    }
+  },
+  {
+    "ad_archive_id": "1007",
+    "page_name": "SpeakEasy AI",
+    "start_date": "2026-11-24",
+    "publisher_platform": ["facebook", "instagram"],
+    "snapshot": {
+      "title": "Learn English fast and easy",
+      "body": {
+        "text": "The best English learning app in India. Download today and improve your communication skills. Trusted by thousands of users worldwide."
+      },
+      "cta_text": "Download",
+      "link_url": "https://example.com/speakeasy/app",
+      "images": [{ "original_image_url": "https://example.com/creative/speakeasy-1007.jpg" }],
+      "videos": []
+    }
+  },
+  {
+    "ad_archive_id": "1008",
+    "page_name": "AccentPro",
+    "start_date": "2026-11-14",
+    "publisher_platform": ["instagram"],
+    "snapshot": {
+      "title": "50% off - this week only",
+      "body": {
+        "text": "Get 50% off your first month of AccentPro. 1:1 AI coaching, daily speaking drills and a pronunciation score after every session. Ends Sunday."
+      },
+      "cta_text": "Claim 50% off",
+      "link_url": "https://example.com/accentpro/offer",
+      "images": [{ "original_image_url": "https://example.com/creative/accentpro-1008.jpg" }],
+      "videos": [{ "video_sd_url": "https://example.com/video/accentpro-1008-sd.mp4" }]
+    }
+  },
+  {
+    "ad_archive_id": "1009",
+    "page_name": "AccentPro",
+    "start_date": "2026-11-07",
+    "publisher_platform": ["facebook"],
+    "snapshot": {
+      "title": "Interview tomorrow?",
+      "body": { "text": "" },
+      "cta_text": "Practice now",
+      "link_url": "https://example.com/accentpro/interview",
+      "images": [{ "original_image_url": "https://example.com/creative/accentpro-1009.jpg" }],
+      "videos": []
+    }
+  },
+  {
+    "ad_archive_id": "1010",
+    "page_name": "SpeakEasy AI",
+    "start_date": "2026-10-30",
+    "publisher_platform": ["instagram"],
+    "snapshot": {
+      "title": "Pick a plan. Speak from day one.",
+      "body": {
+        "text": "Monthly, quarterly or annual - every plan includes unlimited AI conversations, weekly fluency reports and cancellation in two taps."
+      },
+      "cta_text": "See plans",
+      "link_url": "https://example.com/speakeasy/plans",
+      "images": [
+        { "original_image_url": "https://example.com/creative/speakeasy-1010-a.jpg" },
+        { "original_image_url": "https://example.com/creative/speakeasy-1010-b.jpg" }
+      ],
+      "videos": []
+    }
+  },
+  {
+    "ad_archive_id": "1011",
+    "page_name": "EnglishDaily",
+    "start_date": "2026-11-19",
+    "publisher_platform": ["facebook", "instagram"],
+    "snapshot": {
+      "title": "Afraid to speak in meetings?",
+      "body": {
+        "text": "You prepare the slide. You know the numbers. Then the room goes quiet and it is your turn - and your throat closes. EnglishDaily gives you three safe, low-pressure speaking reps before the meeting that matters."
+      },
+      "cta_text": "Start practising",
+      "link_url": "https://example.com/englishdaily/meetings",
+      "images": [{ "original_image_url": "https://example.com/creative/englishdaily-1011.jpg" }],
+      "videos": []
+    }
+  },
+  {
+    "ad_archive_id": "1012",
+    "page_name": "EnglishDaily",
+    "start_date": "2026-11-23",
+    "publisher_platform": ["instagram"],
+    "snapshot": {
+      "title": "Ten minutes. One real conversation.",
+      "body": {
+        "text": "An AI tutor that listens, corrects and pushes you to speak 20% more every week. No classrooms, no schedules, no embarrassment."
+      },
+      "cta_text": "Start",
+      "link_url": "https://example.com/englishdaily/start",
+      "images": [],
+      "videos": [{ "video_hd_url": "https://example.com/video/englishdaily-1012-hd.mp4" }]
+    }
+  }
+]

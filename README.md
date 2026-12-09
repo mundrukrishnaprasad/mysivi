@@ -89,6 +89,27 @@ input schema and adjust the `jsonBody` in the **Apify Scrape** node.
 
 ---
 
+## Dry run without keys
+
+The pipeline can be exercised offline before any API keys exist. It runs the
+**real Code-node source** from the generated workflow against a fixture, with
+Gemini replaced by a deterministic simulator:
+
+```powershell
+node scripts/mock-run.mjs
+# → output/sample_report.html
+```
+
+This validates normalization, prompt construction, JSON parsing, scoring shape,
+HTML rendering and the binary write path. It does **not** prove model quality —
+swap in real keys and run the workflow in n8n for that.
+
+When keys are added, verify them without spending Apify credits:
+
+```powershell
+node scripts/live-check.mjs
+```
+
 ## Repo layout
 
 ```
@@ -97,9 +118,14 @@ mysivi/
 │  ├─ mysivi-ad-intel.n8n.json   # importable workflow (generated)
 │  └─ code/                      # JS used by the Code nodes (source of truth)
 ├─ prompts/                      # reference copies of the LLM prompts
+├─ tests/
+│  └─ fixtures/ads.sample.json   # synthetic actor output for the dry run
 ├─ scripts/
 │  ├─ build-workflow.mjs         # rebuilds the workflow JSON from code/
 │  ├─ validate-workflow.mjs      # JSON + JS syntax checks
+│  ├─ mock-run.mjs               # offline end-to-end dry run
+│  ├─ live-check.mjs             # validates Apify + Gemini keys from .env
+│  ├─ lib/mock-gemini.mjs        # deterministic Gemini stand-in
 │  └─ setup.ps1                  # loads .env and starts n8n
 ├─ docs/
 │  ├─ PLAN.md                    # milestones, rubric, risks

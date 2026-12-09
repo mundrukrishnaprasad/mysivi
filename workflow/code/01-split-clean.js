@@ -2,8 +2,19 @@
 // Field names drift between actor versions, so every lookup has fallbacks.
 
 const cfg = $('Config').first().json;
-const raw = $input.first().json;
-const list = Array.isArray(raw) ? raw : (raw.items || raw.data || []);
+
+// n8n splits an array response into one item per ad, while the local harness
+// passes a single item whose json is the whole array. Support both shapes.
+const items = $input.all().map((item) => item.json);
+const raw = items[0];
+const list =
+  items.length === 1 && Array.isArray(raw)
+    ? raw
+    : items.length === 1 && raw && Array.isArray(raw.items)
+      ? raw.items
+      : items.length === 1 && raw && Array.isArray(raw.data)
+        ? raw.data
+        : items;
 const limit = Math.min(Number(cfg.limit) || 20, list.length);
 
 const stripHtml = (value = '') =>

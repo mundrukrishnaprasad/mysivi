@@ -83,6 +83,12 @@ Always start n8n through this script — otherwise `$env.APIFY_TOKEN` and `$env:
 3. Click **Execute workflow**
 4. Report lands at `output/ad_report.html` → open it → **Ctrl+P → Save as PDF**
 
+Prefer no UI? Run the same workflow file from the CLI (env loaded automatically):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/n8n-run.ps1
+```
+
 ### 5. First-run sanity check (recommended)
 
 Before trusting the pipeline, run the actor once in the Apify console with your Ad Library URL.

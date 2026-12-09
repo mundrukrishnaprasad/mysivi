@@ -46,6 +46,7 @@ if (!apifyToken || apifyToken.includes('xxxx')) {
 
 // --- Gemini ---------------------------------------------------------------
 const geminiKey = env.GEMINI_API_KEY;
+const geminiModel = env.GEMINI_MODEL || 'gemini-pro-latest';
 if (!geminiKey || geminiKey.includes('xxxx')) {
   fail('GEMINI_API_KEY missing (edit .env)');
 } else {
@@ -56,12 +57,12 @@ if (!geminiKey || geminiKey.includes('xxxx')) {
     if (response.ok) {
       const body = await response.json();
       const models = (body.models || []).map((model) => model.name.replace('models/', ''));
-      const hasFlash = models.some((name) => name.includes('gemini-2.5-flash'));
+      const hasModel = models.some((name) => name === geminiModel);
       ok('Gemini key valid - ' + models.length + ' models visible');
-      if (hasFlash) {
-        ok('gemini-2.5-flash available (matches the workflow)');
+      if (hasModel) {
+        ok(geminiModel + ' available (matches the workflow)');
       } else {
-        fail('gemini-2.5-flash not listed - update the model name in both Gemini nodes');
+        fail(geminiModel + ' not listed - pick one with scripts/list-models.mjs and set GEMINI_MODEL in .env');
       }
     } else {
       fail('Gemini key rejected (HTTP ' + response.status + ')');

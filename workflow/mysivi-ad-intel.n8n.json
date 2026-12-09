@@ -60,9 +60,9 @@
         "authentication": "none",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ startUrls: [{ url: $json.adLibraryUrl }], count: $json.limit }) }}",
+        "jsonBody": "={{ JSON.stringify({ startUrls: [{ url: $json.adLibraryUrl }], resultsLimit: $json.limit }) }}",
         "options": {
-          "timeout": 180000
+          "timeout": 300000
         }
       },
       "id": "00000000-0000-4000-8000-000000000003",
@@ -106,7 +106,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "=https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={{ $env.GEMINI_API_KEY }}",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/{{ $env.GEMINI_MODEL || 'gemini-pro-latest' }}:generateContent?key={{ $env.GEMINI_API_KEY }}",
         "authentication": "none",
         "sendBody": true,
         "specifyBody": "json",
@@ -156,7 +156,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "=https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={{ $env.GEMINI_API_KEY }}",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/{{ $env.GEMINI_MODEL || 'gemini-pro-latest' }}:generateContent?key={{ $env.GEMINI_API_KEY }}",
         "authentication": "none",
         "sendBody": true,
         "specifyBody": "json",

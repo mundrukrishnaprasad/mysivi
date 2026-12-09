@@ -107,8 +107,10 @@ single malformed ad.
 
 ## Failure modes
 
-1. **Apify schema drift** — actor versions change input field names (`count` vs
-   `maxAds`). Mitigation: run once in the console, copy the working input.
+1. **Apify schema drift** — actor versions change input field names. The current
+   actor uses `resultsLimit`; older docs/examples say `count`/`maxAds`.
+   Mitigation: run once in the console or inspect the build schema with
+   `scripts/inspect-actor.mjs`, and always cap runs with `maxTotalChargeUsd`.
 2. **Invalid LLM JSON** — despite JSON mode, models occasionally wrap output.
    Mitigation: try/catch + regex extraction of the first JSON block.
 3. **Ad Library blocks the request** — usually a bad URL or unsupported country.

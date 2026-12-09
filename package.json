@@ -8,6 +8,7 @@
     "workflow:build": "node scripts/build-workflow.mjs",
     "workflow:validate": "node scripts/validate-workflow.mjs",
     "mock": "node scripts/mock-run.mjs",
+    "live": "node scripts/live-run.mjs",
     "keys:check": "node scripts/live-check.mjs"
   }
 }

@@ -41,7 +41,7 @@ Ad Library URL
 |---|---|---|
 | Scraping | [Apify — Facebook Ads Library Scraper](https://apify.com/apify/facebook-ads-scraper) | Free plan: $5 credit/month (~860 ads) |
 | Orchestration | n8n (self-hosted via `npx n8n`) | ₹0 |
-| Extraction + scoring | Google Gemini (`gemini-2.5-flash`) | Free tier |
+| Extraction + scoring | Google Gemini (`gemini-pro-latest`, configurable via `GEMINI_MODEL`) | Free tier |
 | Report | HTML → browser print-to-PDF | ₹0 |
 | Demo | Loom free | ₹0 |
 
@@ -84,8 +84,8 @@ Always start n8n through this script — otherwise `$env.APIFY_TOKEN` and `$env:
 ### 5. First-run sanity check (recommended)
 
 Before trusting the pipeline, run the actor once in the Apify console with your Ad Library URL.
-Actor input field names drift between versions — if `count` is not accepted, check the actor's
-input schema and adjust the `jsonBody` in the **Apify Scrape** node.
+The actor's limit field is `resultsLimit`; caps belong on the run itself (`maxTotalChargeUsd`),
+not just on the input. The live harness enforces both.
 
 ---
 
@@ -110,6 +110,20 @@ When keys are added, verify them without spending Apify credits:
 node scripts/live-check.mjs
 ```
 
+## Live run (local harness, real APIs)
+
+Once keys are valid, exercise the exact same Code-node source against the real
+Apify actor and real Gemini:
+
+```powershell
+node scripts/live-run.mjs
+# → output/ad_report.html
+```
+
+This costs ~$0.12 of Apify credit for 20 ads and two Gemini calls. It is a
+pre-flight check for the n8n workflow — if it passes here, importing the
+workflow into n8n and pressing Execute will behave the same.
+
 ## Repo layout
 
 ```
@@ -124,6 +138,7 @@ mysivi/
 │  ├─ build-workflow.mjs         # rebuilds the workflow JSON from code/
 │  ├─ validate-workflow.mjs      # JSON + JS syntax checks
 │  ├─ mock-run.mjs               # offline end-to-end dry run
+│  ├─ live-run.mjs               # local harness against real Apify + Gemini
 │  ├─ live-check.mjs             # validates Apify + Gemini keys from .env
 │  ├─ lib/mock-gemini.mjs        # deterministic Gemini stand-in
 │  └─ setup.ps1                  # loads .env and starts n8n
@@ -165,7 +180,9 @@ Then re-import the JSON into n8n.
 |---|---|
 | `$env.APIFY_TOKEN` empty / 401 | Start n8n via `scripts/setup.ps1`; check `.env` is named exactly `.env` |
 | Apify returns `[]` | Ad Library URL blocked or wrong country; open the URL in a browser first, then paste that exact URL into Config |
-| Actor rejects body | Change `count` → `maxAds` (or the actor's current field) in **Apify Scrape → jsonBody** |
+| Apify sync call times out | Sync runs are capped at 300s. If the actor is slower, run `node scripts/live-run.mjs` (async polling) or start the actor in its console and use the dataset manually |
+| Actor rejects body | The actor input field is `resultsLimit` (not `count`). Check the actor's build input schema with `node scripts/inspect-actor.mjs` |
+| Apify account blocked | Free plan stops all services once monthly usage hits $5; data stays locked until the cycle resets. Create a fresh account or upgrade |
 | `Gemini did not return JSON` | Inspect the raw response in the node output; confirm `responseMimeType: application/json` and retry |
 | Write Binary File fails | Fallback: the HTML is also present in the report node output as a string — copy it into `output/ad_report.html` manually |
 | Rate limited | Keep `limit` ≤ 25; the pipeline uses 2 Gemini calls per run, not one per ad |

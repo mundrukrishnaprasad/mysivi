@@ -41,7 +41,7 @@ const sticky = (name, content, position, width, height, color, n) => ({
 });
 
 const geminiBody = "={{ JSON.stringify({ contents: [{ parts: [{ text: $json.prompt }] }], generationConfig: { temperature: 0.2, responseMimeType: 'application/json' } }) }}";
-const geminiUrl = '=https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={{ $env.GEMINI_API_KEY }}';
+const geminiUrl = "=https://generativelanguage.googleapis.com/v1beta/models/{{ $env.GEMINI_MODEL || 'gemini-pro-latest' }}:generateContent?key={{ $env.GEMINI_API_KEY }}";
 
 const nodes = [
   {
@@ -83,8 +83,8 @@ const nodes = [
       authentication: 'none',
       sendBody: true,
       specifyBody: 'json',
-      jsonBody: '={{ JSON.stringify({ startUrls: [{ url: $json.adLibraryUrl }], count: $json.limit }) }}',
-      options: { timeout: 180000 },
+      jsonBody: '={{ JSON.stringify({ startUrls: [{ url: $json.adLibraryUrl }], resultsLimit: $json.limit }) }}',
+      options: { timeout: 300000 },
     },
     [480, 300],
     3,

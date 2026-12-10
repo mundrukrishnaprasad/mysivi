@@ -14,15 +14,13 @@ for (const line of fs.readFileSync(path.join(root, '.env'), 'utf8').split(/\r?\n
 
 const key = encodeURIComponent(env.GEMINI_API_KEY);
 const candidates = [
-  'gemini-3.8-flash',
-  'gemini-3.7-flash',
-  'gemini-3.6-flash',
-  'gemini-3.5-flash',
   'gemini-3-flash-preview',
+  'gemini-2.5-flash',
+  'gemini-3.1-flash-lite-preview',
+  'gemini-flash-lite-latest',
+  'gemini-3.8-flash',
   'gemini-2.5-pro',
   'gemini-3.1-pro-preview',
-  'gemini-pro-latest',
-  'gemini-2.5-flash',
 ];
 
 for (const model of candidates) {
@@ -41,12 +39,12 @@ for (const model of candidates) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(45000),
+      signal: AbortSignal.timeout(15000),
     });
     if (response.ok) {
       const data = await response.json();
       const text = (((data.candidates || [])[0] || {}).content || {}).parts?.[0]?.text || '';
-      console.log('✓ ' + model.padEnd(28) + 'OK  -> "' + text.trim().slice(0, 20) + '"');
+      console.log('✓ ' + model.padEnd(30) + 'OK  -> "' + text.trim().slice(0, 20) + '"');
     } else {
       const text = await response.text();
       let reason = text.slice(0, 160);
@@ -56,9 +54,9 @@ for (const model of candidates) {
       } catch (error) {
         // keep raw
       }
-      console.log('✗ ' + model.padEnd(28) + response.status + ' ' + reason.replace(/\s+/g, ' ').slice(0, 150));
+      console.log('✗ ' + model.padEnd(30) + response.status + ' ' + reason.replace(/\s+/g, ' ').slice(0, 150));
     }
   } catch (error) {
-    console.log('✗ ' + model.padEnd(28) + 'ERROR ' + error.message.slice(0, 120));
+    console.log('✗ ' + model.padEnd(30) + 'ERROR ' + error.message.slice(0, 120));
   }
 }

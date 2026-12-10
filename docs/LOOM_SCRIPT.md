@@ -1,90 +1,53 @@
 # Loom Script — 5 minutes
 
-> Record in one take if possible. Show the real n8n canvas and real results.
-> Keep the terminal with `.env` out of frame.
+> Record in one take if possible. Show the real n8n canvas, a real run/execution, and the final PDF/HTML report.
+> Keep `.env` and API keys completely out of frame.
 
 ## Pre-flight checklist
 
 - n8n running: `http://localhost:5678` returns 200 (`/healthz`).
-- Workflow tab refreshed after the last import; canvas shows the 15 nodes.
-- Report tab open: `output/ad_report.html` (new clean design).
-- GitHub repo tab open (private). No `.env`, tokens, or terminal visible.
-- Browser zoom 110%, bookmarks bar hidden, Windows notifications off.
-- Apify usage noted (about $0.47 of $5) so the cost line is accurate.
-
-## Two recording modes
-
-- **OBS Studio (recommended):** no time limit, free. Record the full live run,
-  then speed up or cut the waiting in edit.
-- **Loom free (5 min):** a full live run takes ~6-7 minutes, so do not wait on
-  camera. Open **Executions -> last successful run** and walk through the node
-  outputs, then the report. Mention the live run time honestly.
+- Workflow tab refreshed after importing `workflow/mysivi-ad-intel.n8n.json`; canvas shows the 16 nodes (13 pipeline nodes + 3 sticky notes).
+- Report open: `output/ad_report.html` and exported `output/ad_report.pdf`.
+- No `.env`, tokens, or error details with query strings visible on screen.
 
 ## Secret safety
 
-- Never open `.env`, credentials, or the terminal while recording.
-- Do not open failed executions or error details: request URLs can expose the
-  API key in the query string.
+- Never open `.env` or credentials while recording.
+- Do not open raw HTTP request URL error popups (query strings contain tokens).
 
-## 0:00 — 0:25 · Hook
+## 0:00 — 0:30 · Hook & Problem Insight
 
-> "Meta Ad Library is free, but it tells you nothing about *why* an ad works.
-> I built an n8n pipeline that scrapes active ads, extracts every hook and CTA
-> with Gemini, scores them against a weighted rubric, and names the winner.
-> One click, about twenty ads, a few minutes, inside free tiers."
+> "Meta Ad Library shows what ads are running, not *why* one creative beats another.
+> When I scraped MySivi's active Indian ads, I noticed something important: all 20 ads were DCO video ads, and 11 of them shared the exact same Hindi text caption while running completely different video scripts!
+> A text-only GPT wrapper would score all 11 identically. So I built an n8n workflow that scrapes the ads via Apify, feeds the actual `.mp4` videos into Google Gemini to hear the spoken hooks and CTAs, scores each creative on a weighted rubric, and exports a clean PDF report naming the winner."
 
-## 0:25 — 1:10 · Architecture (n8n canvas)
+## 0:30 — 1:30 · Architecture (n8n canvas)
 
-Walk left to right, hover each node:
+Walk left to right on the n8n canvas:
 
-- Config — brand, country, limit, Ad Library URL
-- Apify — official Facebook Ads Library Scraper, synchronous run
-- Split & Clean — normalizes the messy payload
-- Gemini extract — hook, body, CTA, offer, format as strict JSON
-- Gemini score — weighted rubric, ranking, winner with evidence
-- HTML report — printable, saved to `output/`
+- **Config** — exact MySivi Ad Library URL (`country=IN`, `active_status=active`, `keyword_exact_phrase`, sorted by `total_impressions` desc), limit 20.
+- **Apify Scrape** — `apify~facebook-ads-scraper` capped at `maxTotalChargeUsd=0.5` (~$0.12/run).
+- **Split & Clean** — normalizes Meta DCO `snapshot.cards[]` fields, filters `{{product.name}}` template placeholders, extracts real CTA buttons and SD video URLs.
+- **Analyze Videos** — downloads SD `.mp4` creatives, deduplicates URLs, batches 2 videos per call to `gemini-3-flash-preview` (with automatic Flash fallbacks) to extract spoken hook, video pitch, spoken CTA, language, and visual summary.
+- **Gemini Extract & Gemini Score** — combines copy + video insights into Hook, Body, CTA, Offer, Format, then scores against a 5-part weighted rubric (30/20/20/15/15).
+- **Build HTML Report → Write Report File** — saves `output/ad_report.html`, then `npm run pdf` renders `output/ad_report.pdf`.
 
-Mention: *two batched LLM calls, not one per ad — free-tier friendly.*
+## 1:30 — 3:15 · Live Run / Execution Walkthrough
 
-## 1:10 — 3:00 · Live run
+Click **Execute workflow** (or walk through **Executions → last successful run** if staying under Loom's 5-minute cap):
 
-**OBS (live):** click **Execute workflow**, then talk through the spinner:
-"Apify is scraping; it returns one item per ad." Open node outputs as they turn green.
+1. **Split & Clean** output: show normalized `ad_id`, `cta` (`"Install now"`), `video_url`, and clean DCO titles.
+2. **Analyze Videos** output: show how Gemini extracted distinct `video_hook`, `video_body`, `video_cta`, `language`, and `visual_summary` from different videos even when captions matched.
+3. **Parse Score** output: scroll the ranked list and `best_ad` object with 3 evidence bullets quoting actual spoken/copy lines.
 
-**Loom (5 min):** open **Executions -> last successful run** (timestamp + run ID
-visible) and walk the same outputs without waiting:
+## 3:15 — 4:25 · Final Report & PDF
 
-1. **Split & Clean** output: point at normalized fields.
-2. **Gemini Extract** output: show the JSON array, one object per ad.
-3. **Gemini Score** output: scroll the ranking, then the `best_ad` block.
+Open `output/ad_report.pdf` (and `output/ad_report.html`):
 
-> "Notice the evidence bullets quote the actual copy — not generic advice."
+- Top **Best Ad** card: Hook, Extracted Body, CTA, Offer, Video Creative summary, and 3 evidence bullets.
+- **Full Ranking** table: Hook, Extracted Body, CTA & Offer, Format + Language, per-dimension scores, Total, and Analyst Note.
 
-## 3:00 — 4:00 · Report
+## 4:25 — 5:00 · Cost, Reliability & Next Steps
 
-Open `output/ad_report.html` in the browser.
-
-- Winner card at the top: page, total score, evidence.
-- Ranking table: per-dimension columns, total bar, analyst note.
-- Print preview (Ctrl+P) to show it exports to PDF cleanly.
-
-## 4:00 — 4:40 · Decisions & honesty
-
-- Why a custom rubric instead of "rate this ad": weights force consistency.
-- Why two calls instead of a loop: rate limits + deterministic parsing.
-- Honest limitation: *v1 analyzes text and creative metadata; video frame
-  analysis is the next milestone.*
-- Cost: about twelve cents per run on Apify's free credit.
-
-## 4:40 — 5:00 · Close
-
-> "Repo is private, README has the full setup. Next: weekly monitoring and
-> video creative analysis. If I extend it, the first add is change detection —
-> which competitor launched or killed an ad this week."
-
-## Do / Don't
-
-- **Do** run it fresh on camera. No pre-baked output.
-- **Do** keep it under five minutes (Loom free limit).
-- **Don't** read the script word-for-word; keep it conversational.
-- **Don't** show tokens, email, or `.env`.
+- **Cost**: ~$0.12 Apify credit per 20-ad run ($5/month free tier) + ₹0 n8n + free-tier Gemini Flash models with fallback chain + headless Edge/Chrome PDF export.
+- **Honest trade-off**: caps inline video size at 10 MB per video (larger videos fall back gracefully to copy metadata; next upgrade is Gemini File API upload + weekly change detection for newly launched/paused ads).

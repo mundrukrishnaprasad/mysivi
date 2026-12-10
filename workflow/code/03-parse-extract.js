@@ -1,5 +1,5 @@
 // Parse Gemini's extraction JSON (tolerant: handles code fences and stray prose),
-// then re-join the extracted fields to the normalized ad records.
+// then re-join the extracted fields back onto the enriched ad records.
 
 function parseJson(text) {
   try {
@@ -20,7 +20,14 @@ const text = parts.map((part) => part.text || '').join('');
 const parsed = parseJson(text);
 const extracted = Array.isArray(parsed) ? parsed : (parsed.ads || []);
 
-const originals = $('Split & Clean').all().map((item) => item.json);
+// Prefer Analyze Videos output so video_hook / visual_summary / video_language are preserved.
+let originals;
+try {
+  originals = $('Analyze Videos').all().map((item) => item.json);
+} catch (err) {
+  originals = $('Split & Clean').all().map((item) => item.json);
+}
+
 const byId = new Map(extracted.map((entry) => [String(entry.id), entry]));
 
 return originals.map((ad) => {
@@ -28,11 +35,12 @@ return originals.map((ad) => {
   return {
     json: {
       ...ad,
-      hook: entry.hook || '',
-      body: entry.body || ad.body,
-      cta: entry.cta || ad.cta,
+      hook: entry.hook || ad.video_hook || ad.title || '',
+      body: entry.body || ad.video_body || ad.body || '',
+      cta: entry.cta || ad.video_cta || ad.cta || '',
       offer: entry.offer || null,
       format: entry.format || (ad.video_url ? 'video' : 'image'),
+      creative_angle: entry.creative_angle || ad.visual_summary || '',
     },
   };
 });

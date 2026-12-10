@@ -40,7 +40,11 @@ const sticky = (name, content, position, width, height, color, n) => ({
   position,
 });
 
-const apifyUrl = "=https://api.apify.com/v2/acts/{{ $env.APIFY_ACTOR || 'apify~facebook-ads-scraper' }}/run-sync-get-dataset-items?token={{ $env.APIFY_TOKEN }}";
+const apifyUrl =
+  "=https://api.apify.com/v2/acts/{{ $env.APIFY_ACTOR || 'apify~facebook-ads-scraper' }}/run-sync-get-dataset-items?token={{ $env.APIFY_TOKEN }}&maxTotalChargeUsd=0.5&timeout=300";
+
+const targetAdLibraryUrl =
+  'https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=IN&is_targeted_country=false&media_type=all&q=%22MySivi%22&search_type=keyword_exact_phrase&sort_data[direction]=desc&sort_data[mode]=total_impressions';
 
 const nodes = [
   {
@@ -61,7 +65,7 @@ const nodes = [
           {
             id: 'cfg-url',
             name: 'adLibraryUrl',
-            value: 'https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=IN&q=MySivi&search_type=keyword_unordered&media_type=all',
+            value: targetAdLibraryUrl,
             type: 'string',
           },
         ],
@@ -90,13 +94,14 @@ const nodes = [
     { retryOnFail: true, maxTries: 2, waitBetweenTries: 5000 },
   ),
   codeNode('Split & Clean', '01-split-clean.js', [720, 300], 4),
-  codeNode('Build Extract Prompt', '02-build-extract-prompt.js', [960, 300], 5),
-  codeNode('Gemini Extract', '07-gemini-call.js', [1200, 300], 6),
-  codeNode('Parse Extract', '03-parse-extract.js', [1440, 300], 7),
-  codeNode('Build Score Prompt', '04-build-score-prompt.js', [1680, 300], 8),
-  codeNode('Gemini Score', '07-gemini-call.js', [1920, 300], 9),
-  codeNode('Parse Score', '05-parse-score.js', [2160, 300], 10),
-  codeNode('Build HTML Report', '06-build-html-report.js', [2400, 300], 11),
+  codeNode('Analyze Videos', '08-analyze-videos.js', [960, 300], 13),
+  codeNode('Build Extract Prompt', '02-build-extract-prompt.js', [1200, 300], 5),
+  codeNode('Gemini Extract', '07-gemini-call.js', [1440, 300], 6),
+  codeNode('Parse Extract', '03-parse-extract.js', [1680, 300], 7),
+  codeNode('Build Score Prompt', '04-build-score-prompt.js', [1920, 300], 8),
+  codeNode('Gemini Score', '07-gemini-call.js', [2160, 300], 9),
+  codeNode('Parse Score', '05-parse-score.js', [2400, 300], 10),
+  codeNode('Build HTML Report', '06-build-html-report.js', [2640, 300], 11),
   {
     parameters: {
       fileName: "={{ $env.MYSIVI_REPORT_PATH || 'output/ad_report.html' }}",
@@ -107,7 +112,7 @@ const nodes = [
     name: 'Write Report File',
     type: 'n8n-nodes-base.writeBinaryFile',
     typeVersion: 1,
-    position: [2640, 300],
+    position: [2880, 300],
   },
   sticky(
     'Note Setup',
@@ -115,10 +120,10 @@ const nodes = [
       'SETUP',
       '1. Copy .env.example to .env and fill APIFY_TOKEN + GEMINI_API_KEY',
       '2. Start n8n with: powershell -ExecutionPolicy Bypass -File scripts/setup.ps1',
-      '3. Import this workflow, open Config, set brand / country / limit / adLibraryUrl',
+      '3. Import this workflow -> Config already points to the MySivi IN Ad Library URL',
       '4. Execute workflow -> report lands in output/ad_report.html',
       '',
-      'Tip: run the Apify actor once in its console first and compare the input JSON.',
+      'Cost guard: maxTotalChargeUsd=0.5 & resultsLimit=20 (~$0.12/run).',
     ].join('\n'),
     [0, -140],
     640,
@@ -130,14 +135,13 @@ const nodes = [
     'Note Pipeline',
     [
       'PIPELINE',
-      'Apify scrape -> normalize -> Gemini extract (hook/body/CTA)',
-      '-> Gemini score (weighted rubric) -> HTML report',
+      'Apify scrape -> normalize (DCO cards + CTAs) -> Gemini Video Analysis',
+      '-> Gemini extract (hook/body/CTA/offer) -> Gemini score (weighted rubric) -> Report',
       '',
-      'Two batched LLM calls per run, not one per ad.',
-      'Cost: ~$0.12 per 20 ads on Apify free credit, Gemini free tier.',
+      'Batched video calls (2 videos/request) + 2 copy calls stay inside Gemini free tier.',
     ].join('\n'),
     [720, -140],
-    760,
+    1040,
     220,
     4,
     102,
@@ -147,13 +151,12 @@ const nodes = [
     [
       'OUTPUT',
       'output/ad_report.html',
-      '-> open in browser -> Ctrl+P -> Save as PDF',
+      '-> run `npm run pdf` (or Ctrl+P -> Save as PDF) -> output/ad_report.pdf',
       '',
-      'If Write Binary File is unavailable on your setup,',
-      'copy the report node output manually (see README).',
+      'Includes Hook, Extracted Body, CTA, Offer, Video insights, and Best Ad.',
     ].join('\n'),
-    [2160, -140],
-    520,
+    [2400, -140],
+    600,
     220,
     6,
     103,
@@ -164,7 +167,8 @@ const connections = {
   'Manual Trigger': { main: [[{ node: 'Config', type: 'main', index: 0 }]] },
   Config: { main: [[{ node: 'Apify Scrape', type: 'main', index: 0 }]] },
   'Apify Scrape': { main: [[{ node: 'Split & Clean', type: 'main', index: 0 }]] },
-  'Split & Clean': { main: [[{ node: 'Build Extract Prompt', type: 'main', index: 0 }]] },
+  'Split & Clean': { main: [[{ node: 'Analyze Videos', type: 'main', index: 0 }]] },
+  'Analyze Videos': { main: [[{ node: 'Build Extract Prompt', type: 'main', index: 0 }]] },
   'Build Extract Prompt': { main: [[{ node: 'Gemini Extract', type: 'main', index: 0 }]] },
   'Gemini Extract': { main: [[{ node: 'Parse Extract', type: 'main', index: 0 }]] },
   'Parse Extract': { main: [[{ node: 'Build Score Prompt', type: 'main', index: 0 }]] },
